@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Projectile Motion Sim + AI</title>
+    <style>
+        :root {
+            --bg-color: #0b101a;
+            --panel-bg: rgba(20, 25, 40, 0.85);
+            --accent: #00d4ff;
+            --accent-glow: #00d4ffaa;
+            --danger: #ff2a6d;
+            --text-main: #ffffff;
+            --text-dim: #8b9bb4;
+            --ai-color: #a48eff; /* Purple for AI */
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            color: var(--text-main);
+            display: flex;
+        }
+
+        /* Canvas Area */
+        #canvas-wrapper {
+            flex-grow: 1;
+            height: 100vh;
+            position: relative;
+            background: radial-gradient(circle at 50% 30%, #1b263b 0%, #0b101a 80%);
+            cursor: crosshair;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* UI Sidebar */
+        #ui-panel {
+            width: 340px;
+            height: 100vh;
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            box-sizing: border-box;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            box-shadow: -10px 0 30px rgba(0,0,0,0.5);
+            z-index: 10;
+        }
+
+        h1 {
+            margin: 0 0 15px 0;
+            font-size: 1.4rem;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            border-bottom: 2px solid var(--accent);
+            padding-bottom: 10px;
+            text-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        /* AI Section */
+        .ai-section {
+            background: rgba(164, 142, 255, 0.1);
+            border: 1px solid rgba(164, 142, 255, 0.3);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 20px;
+        }
+
+        .ai-title {
+            color: var(--ai-color);
+            font-size: 0.9rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .ai-output {
+            font-size: 0.85rem;
+            color: #e0d8ff;
+            line-height: 1.4;
+            margin-top: 10px;
+            padding: 8px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 4px;
+            min-height: 40px;
+            font-style: italic;
+        }
+
+        .ai-btn-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .ai-btn {
+            background: linear-gradient(135deg, #6b4cff, #9a80ff);
+            color: white;
+            font-size: 0.75rem;
+            padding: 8px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            flex: 1;
+            transition: all 0.2s;
+            font-weight: 600;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        }
+
+        .ai-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(107, 76, 255, 0.4);
+        }
+
+        .ai-btn:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        /* Standard Controls */
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: var(--text-dim);
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        span.value {
+            color: var(--text-main);
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            background: #2d3748;
+            border-radius: 5px;
+            outline: none;
+            margin-top: 5px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--accent);
+            transition: transform 0.1s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+        /* Main Buttons */
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 5px;
+            margin-bottom: 15px;
+        }
+
+        button.main-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+            letter-spacing: 1px;
+        }
+
+        #fire-btn {
+            background: linear-gradient(115deg, #ff2a6d, #ff7b00, #ff2a6d);
+            background-size: 200% auto;
+            color: white;
+            box-shadow: 0 0 20px rgba(255, 42, 109, 0.5);
+            animation: gradientAni 3s linear infinite;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        #fire-btn:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 10px 30px rgba(255, 42, 109, 0.7);
+        }
+        
+        #fire-btn:active { transform: scale(0.95); }
+
+        @keyframes gradientAni { to { background-position: 200% center; } }
+
+        #reset-btn {
+            background: #2d3748;
+            color: white;
+            border: 1px solid #4a5568;
+        }
+        #reset-btn:hover { background: #4a5568; }
+
+        /* Presets */
+        .presets {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 5px;
+        }
+        
+        .chip {
+            font-size: 0.7rem;
+            background: rgba(255,255,255,0.1);
+            padding: 4px 8px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.2s;
+            color: var(--text-dim);
+        }
+        .chip:hover { background: var(--accent); color: #000; }
+
+        /* Stats Box */
+        .stats-box {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.05);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: auto;
+        }
+        
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+        }
+        .stat-item span:last-child { color: var(--accent); font-weight: bold; }
+
+        /* Floating Message */
+        #message-overlay {
+            position: absolute;
+            top: 20%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        #message-overlay h2 {
+            font-size: 3rem;
+            margin: 0;
+            color: #fff;
+            text-shadow: 0 0 20px rgba(255,255,255,0.5);
+            -webkit-text-stroke: 1px var(--danger);
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="canvas-wrapper">
+        <canvas id="simCanvas"></canvas>
+        <div id="message-overlay">
+            <h2 id="msg-text">HIT!</h2>
+        </div>
+    </div>
+
+    <div id="ui-panel">
+        <h1>Projectile Pro</h1>
+
+        <!-- AI SECTION -->
+        <div class="ai-section">
+            <div class="ai-title">🤖 AI Mission Control</div>
+            <div class="ai-btn-group">
+                <button class="ai-btn" id="ai-mission-btn">✨ New Mission</button>
+                <button class="ai-btn" id="ai-analyze-btn">✨ Analyze Shot</button>
+            </div>
+            <div class="ai-output" id="ai-text">
+                System ready. Request a mission or fire a shot to analyze.
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Velocity (Speed) <span class="value" id="val-speed">80 m/s</span></label>
+            <input type="range" id="speed" min="10" max="150" value="80">
+        </div>
+
+        <div class="control-group">
+            <label>Angle <span class="value" id="val-angle">45°</span></label>
+            <input type="range" id="angle" min="0" max="90" value="45">
+            <div style="font-size:0.75rem; color:#666; margin-top:5px; text-align:right;">
+                <i>Tip: Drag cannon to aim</i>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Gravity <span class="value" id="val-gravity">9.81 m/s²</span></label>
+            <input type="range" id="gravity" min="1.6" max="25" step="0.1" value="9.81">
+            <div class="presets">
+                <span class="chip" onclick="setParams('g', 1.62)">Moon</span>
+                <span class="chip" onclick="setParams('g', 9.81)">Earth</span>
+                <span class="chip" onclick="setParams('g', 24.79)">Jupiter</span>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Elasticity (Bounce) <span class="value" id="val-bounce">0.6</span></label>
+            <input type="range" id="elasticity" min="0" max="0.95" step="0.05" value="0.6">
+        </div>
+
+        <div class="btn-group">
+            <button id="fire-btn" class="main-btn">🚀 FIRE SHOT 🚀</button>
+            <button id="reset-btn" class="main-btn">CLEAR</button>
+        </div>
+
+        <div class="stats-box">
+            <div class="stat-item"><span>Distance (Range):</span> <span id="stat-range">0.0 m</span></div>
+            <div class="stat-item"><span>Max Height:</span> <span id="stat-height">0.0 m</span></div>
+            <div class="stat-item"><span>Flight Time:</span> <span id="stat-time">0.00 s</span></div>
+            <div style="font-size:0.7rem; color: #555; margin-top:8px; text-align: center;">Target is draggable</div>
+        </div>
+    </div>
+
+    <script>
+        /** * PRO PROJECTILE SIMULATION ENGINE */
+
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Configuration
+        const PPM = 10; // Pixels Per Meter (Scaling Factor)
+        const DT = 1/60; // Time step (seconds)
+        const apiKey = ""; // API Key provided by environment
+        
+        const state = {
+            v0: 80,
+            angle: 45,
+            g: 9.81,
+            elasticity: 0.6,
+            balls: [],
+            particles: [],
+            target: { x: 60, y: 15, radius: 4, dragging: false }, // Units in Meters
+            cannon: { x: 5, y: 0 },
+            isAiming: false,
+            lastShot: null // Stores info about the last completed shot
+        };
+
+        // UI References
+        const ui = {
+            speed: document.getElementById('speed'),
+            angle: document.getElementById('angle'),
+            gravity: document.getElementById('gravity'),
+            elasticity: document.getElementById('elasticity'),
+            labels: {
+                speed: document.getElementById('val-speed'),
+                angle: document.getElementById('val-angle'),
+                gravity: document.getElementById('val-gravity'),
+                bounce: document.getElementById('val-bounce'),
+                range: document.getElementById('stat-range'),
+                height: document.getElementById('stat-height'),
+                time: document.getElementById('stat-time')
+            },
+            fireBtn: document.getElementById('fire-btn'),
+            resetBtn: document.getElementById('reset-btn'),
+            msg: document.getElementById('message-overlay'),
+            msgText: document.getElementById('msg-text'),
+            // AI UI
+            aiText: document.getElementById('ai-text'),
+            btnMission: document.getElementById('ai-mission-btn'),
+            btnAnalyze: document.getElementById('ai-analyze-btn')
+        };
+
+        function resize() {
+            canvas.width = document.getElementById('canvas-wrapper').clientWidth;
+            canvas.height = document.getElementById('canvas-wrapper').clientHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // --- GEMINI API INTEGRATION ---
+
+        async function callGemini(prompt, isJson = false) {
+            if (!apiKey) {
+                ui.aiText.innerText = "Error: API Key missing.";
+                return null;
+            }
+
+            const model = "gemini-2.5-flash-preview-09-2025";
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }]
+            };
+
+            if (isJson) {
+                payload.generationConfig = {
+                    responseMimeType: "application/json"
+                };
+            }
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                return data.candidates?.[0]?.content?.parts?.[0]?.text;
+            } catch (error) {
+                console.error("Gemini API Error:", error);
+                ui.aiText.innerText = "Connection error. Try again.";
+                return null;
+            }
+        }
+
+        ui.btnMission.addEventListener('click', async () => {
+            ui.btnMission.disabled = true;
+            ui.aiText.innerText = "Generating mission parameters...";
+            
+            const prompt = `You are a sci-fi mission commander. Generate a projectile motion challenge. 
+            Return JSON only with these keys: 
+            "mission_name" (string), 
+            "briefing" (short exciting description), 
+            "gravity" (number between 3 and 25), 
+            "target_dist" (number between 40 and 120), 
+            "target_height" (number between 5 and 40), 
+            "elasticity" (number between 0.1 and 0.9).`;
+
+            const result = await callGemini(prompt, true);
+            ui.btnMission.disabled = false;
+
+            if (result) {
+                try {
+                    const mission = JSON.parse(result);
+                    
+                    // Apply Mission Settings
+                    state.g = mission.gravity;
+                    state.target.x = mission.target_dist;
+                    state.target.y = mission.target_height;
+                    state.elasticity = mission.elasticity;
+
+                    // Update UI Controls
+                    ui.gravity.value = state.g;
+                    ui.elasticity.value = state.elasticity;
+                    ui.labels.gravity.innerText = state.g.toFixed(2) + " m/s²";
+                    ui.labels.bounce.innerText = state.elasticity.toFixed(2);
+
+                    // Show Briefing
+                    ui.aiText.innerHTML = `<strong>${mission.mission_name}</strong><br>${mission.briefing}`;
+                    
+                    // Visual feedback
+                    createExplosion(toScreenX(state.target.x), toScreenY(state.target.y), "#a48eff");
+
+                } catch (e) {
+                    ui.aiText.innerText = "Mission data corrupted. Try again.";
+                }
+            }
+        });
+
+        ui.btnAnalyze.addEventListener('click', async () => {
+            if (!state.lastShot) {
+                ui.aiText.innerText = "No shot data. Fire a shot first!";
+                return;
+            }
+            
+            ui.btnAnalyze.disabled = true;
+            ui.aiText.innerText = "Analyzing trajectory...";
+
+            const shot = state.lastShot;
+            const prompt = `Act as a physics professor or sarcastic sports commentator. 
+            Analyze this projectile shot: 
+            Velocity: ${state.v0} m/s
+            Angle: ${state.angle} degrees
+            Gravity: ${state.g} m/s^2
+            Distance Traveled: ${shot.range.toFixed(2)} m
+            Target Distance: ${state.target.x.toFixed(2)} m
+            Did it hit the target? ${shot.hit ? "YES" : "NO"}
+            Provide a short, witty 2-sentence commentary on the result.`;
+
+            const result = await callGemini(prompt, false);
+            ui.btnAnalyze.disabled = false;
+
+            if (result) {
+                ui.aiText.innerText = result;
+            }
+        });
+
+
+        // --- SIMULATION CLASSES & LOGIC ---
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 5 + 2;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.life = 1.0;
+                this.decay = Math.random() * 0.03 + 0.01;
+                this.color = color;
+                this.size = Math.random() * 3 + 1;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.2; // Gravity for particles
+                this.life -= this.decay;
+            }
+            draw(ctx) {
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        class Projectile {
+            constructor(v0, angle, g, bounce) {
+                this.x = state.cannon.x;
+                this.y = state.cannon.y;
+                const rad = angle * Math.PI / 180;
+                this.vx = v0 * Math.cos(rad);
+                this.vy = v0 * Math.sin(rad);
+                
+                this.g = g;
+                this.bounce = bounce;
+                this.radius = 0.5;
+                this.active = true;
+                this.color = "#ff2a6d";
+                
+                this.time = 0;
+                this.startX = this.x;
+                this.maxH = 0;
+                this.trail = [];
+                this.hitTarget = false;
+            }
+
+            update() {
+                if(!this.active) return;
+
+                this.vy -= this.g * DT;
+                this.x += this.vx * DT;
+                this.y += this.vy * DT;
+                this.time += DT;
+
+                if (this.y > this.maxH) this.maxH = this.y;
+
+                if (this.time % 0.05 < DT) {
+                    this.trail.push({x: this.x, y: this.y, alpha: 1.0});
+                    if(this.trail.length > 40) this.trail.shift();
+                }
+
+                // Ground Collision
+                if (this.y - this.radius <= 0) {
+                    this.y = this.radius;
+                    this.vy = -this.vy * this.bounce;
+                    this.vx *= 0.8;
+                    createExplosion(toScreenX(this.x), toScreenY(this.y), "#ff99aa");
+
+                    if (Math.abs(this.vy) < 1.0 && Math.abs(this.vx) < 0.5) {
+                        this.finish();
+                    }
+                }
+
+                // Target Collision
+                const dx = this.x - state.target.x;
+                const dy = this.y - state.target.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist < (state.target.radius + this.radius)) {
+                    this.hitTarget = true;
+                    triggerWin();
+                    this.vx *= -0.5;
+                    this.vy *= -0.5;
+                    createExplosion(toScreenX(this.x), toScreenY(this.y), "#00d4ff");
+                    this.finish();
+                }
+
+                if (toScreenX(this.x) > canvas.width + 50) this.finish();
+            }
+
+            finish() {
+                this.active = false;
+                this.vy = 0;
+                updateStats(this.x - this.startX, this.maxH, this.time);
+                
+                // Save for AI Analysis
+                state.lastShot = {
+                    range: this.x - this.startX,
+                    maxH: this.maxH,
+                    time: this.time,
+                    hit: this.hitTarget
+                };
+            }
+
+            draw(ctx) {
+                const sx = toScreenX(this.x);
+                const sy = toScreenY(this.y);
+                const sr = this.radius * PPM;
+
+                ctx.lineWidth = 3;
+                for (let i = 0; i < this.trail.length - 1; i++) {
+                    const p1 = this.trail[i];
+                    const p2 = this.trail[i+1];
+                    const alpha = (i / this.trail.length);
+                    ctx.beginPath();
+                    ctx.strokeStyle = `rgba(255, 42, 109, ${alpha})`;
+                    ctx.moveTo(toScreenX(p1.x), toScreenY(p1.y));
+                    ctx.lineTo(toScreenX(p2.x), toScreenY(p2.y));
+                    ctx.stroke();
+                }
+
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = this.color;
+                ctx.fillStyle = "#fff";
+                ctx.beginPath();
+                ctx.arc(sx, sy, sr, 0, Math.PI*2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        // --- Visual Helpers ---
+
+        function toScreenX(meters) { return meters * PPM; }
+        function toScreenY(meters) { return canvas.height - 50 - (meters * PPM); }
+        function screenToMetersX(pixels) { return pixels / PPM; }
+        function screenToMetersY(pixels) { return (canvas.height - 50 - pixels) / PPM; }
+
+        function createExplosion(x, y, color) {
+            for(let i=0; i<15; i++) {
+                state.particles.push(new Particle(x, y, color));
+            }
+        }
+
+        function triggerWin() {
+            ui.msgText.innerText = "🎯 TARGET HIT!";
+            ui.msgText.style.color = "#00d4ff";
+            ui.msg.style.opacity = 1;
+            ui.msg.style.transform = "translate(-50%, -50%) scale(1.2)";
+            setTimeout(() => {
+                ui.msg.style.opacity = 0;
+                ui.msg.style.transform = "translate(-50%, -50%) scale(1)";
+            }, 1500);
+        }
+
+        function updateStats(range, height, time) {
+            ui.labels.range.innerText = range.toFixed(2) + " m";
+            ui.labels.height.innerText = height.toFixed(2) + " m";
+            ui.labels.time.innerText = time.toFixed(2) + " s";
+        }
+
+        // --- Drawing Functions ---
+
+        function drawGrid() {
+            ctx.strokeStyle = "rgba(255,255,255,0.05)";
+            ctx.lineWidth = 1;
+            ctx.font = "10px Arial";
+            ctx.fillStyle = "rgba(255,255,255,0.3)";
+
+            for(let m = 0; m * PPM < canvas.width; m+=10) {
+                const x = toScreenX(m);
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+                if(m > 0) ctx.fillText(m + "m", x + 5, canvas.height - 10);
+            }
+
+            for(let m = 0; m * PPM < canvas.height; m+=10) {
+                const y = toScreenY(m);
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+                if(m > 0) ctx.fillText(m + "m", 5, y - 5);
+            }
+
+            ctx.fillStyle = "#16213e";
+            ctx.fillRect(0, canvas.height - 50, canvas.width, 50);
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height - 50);
+            ctx.lineTo(canvas.width, canvas.height - 50);
+            ctx.strokeStyle = "#00d4ff";
+            ctx.lineWidth = 2;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = "#00d4ff";
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+
+        function drawCannon() {
+            const cx = toScreenX(state.cannon.x);
+            const cy = toScreenY(state.cannon.y);
+            
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(-state.angle * Math.PI / 180);
+
+            ctx.fillStyle = "#4a5568";
+            ctx.fillRect(0, -8, 50, 16);
+            ctx.fillStyle = "#2d3748";
+            ctx.fillRect(0, 0, 50, 8);
+            ctx.restore();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, 15, 0, Math.PI*2);
+            ctx.fillStyle = "#1a202c";
+            ctx.fill();
+            ctx.strokeStyle = "#718096";
+            ctx.lineWidth = 3;
+            ctx.stroke();
+        }
+
+        function drawTarget() {
+            const tx = toScreenX(state.target.x);
+            const ty = toScreenY(state.target.y);
+            const tr = state.target.radius * PPM;
+
+            const pulse = Math.sin(Date.now() / 200) * 2;
+
+            ctx.beginPath();
+            ctx.arc(tx, ty, tr, 0, Math.PI*2);
+            ctx.strokeStyle = "rgba(0, 212, 255, 0.3)";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.shadowBlur = 10 + pulse;
+            ctx.shadowColor = "#00d4ff";
+            ctx.fillStyle = "rgba(0, 212, 255, 0.2)";
+            ctx.beginPath();
+            ctx.arc(tx, ty, tr, 0, Math.PI*2);
+            ctx.fill();
+            
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(tx - 5, ty); ctx.lineTo(tx + 5, ty);
+            ctx.moveTo(tx, ty - 5); ctx.lineTo(tx, ty + 5);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            ctx.strokeStyle = "rgba(255,255,255,0.2)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(tx, ty + tr);
+            ctx.lineTo(tx, canvas.height - 50);
+            ctx.stroke();
+        }
+
+        function drawPrediction() {
+            if(state.balls.some(b => b.active)) return;
+
+            const startX = state.cannon.x;
+            const startY = state.cannon.y;
+            
+            ctx.beginPath();
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+            ctx.setLineDash([4, 4]);
+            
+            let px = startX;
+            let py = startY;
+            const rad = state.angle * Math.PI / 180;
+            let pvx = state.v0 * Math.cos(rad);
+            let pvy = state.v0 * Math.sin(rad);
+            
+            ctx.moveTo(toScreenX(px), toScreenY(py));
+
+            const step = 0.05; 
+            for(let i=0; i<300; i++) {
+                pvy -= state.g * step;
+                px += pvx * step;
+                py += pvy * step;
+                ctx.lineTo(toScreenX(px), toScreenY(py));
+                if(py < 0) break;
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        // --- Main Loop ---
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawGrid();
+            drawTarget();
+            drawPrediction();
+            drawCannon();
+
+            for (let i = state.balls.length - 1; i >= 0; i--) {
+                const b = state.balls[i];
+                b.update();
+                b.draw(ctx);
+                if ((!b.active && b.time > 10) || b.y < -100) {
+                    state.balls.splice(i, 1);
+                }
+            }
+
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.update();
+                p.draw(ctx);
+                if (p.life <= 0) state.particles.splice(i, 1);
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // --- Event Listeners ---
+
+        ui.speed.addEventListener('input', (e) => {
+            state.v0 = Number(e.target.value);
+            ui.labels.speed.innerText = state.v0 + " m/s";
+        });
+
+        ui.angle.addEventListener('input', (e) => {
+            state.angle = Number(e.target.value);
+            ui.labels.angle.innerText = state.angle + "°";
+        });
+
+        ui.gravity.addEventListener('input', (e) => {
+            state.g = Number(e.target.value);
+            ui.labels.gravity.innerText = state.g + " m/s²";
+        });
+
+        ui.elasticity.addEventListener('input', (e) => {
+            state.elasticity = Number(e.target.value);
+            ui.labels.bounce.innerText = state.elasticity;
+        });
+
+        ui.fireBtn.addEventListener('click', () => {
+            state.balls.push(new Projectile(state.v0, state.angle, state.g, state.elasticity));
+        });
+
+        ui.resetBtn.addEventListener('click', () => {
+            state.balls = [];
+            state.particles = [];
+            state.lastShot = null;
+            ui.labels.range.innerText = "0.0 m";
+            ui.labels.height.innerText = "0.0 m";
+            ui.labels.time.innerText = "0.00 s";
+            ui.aiText.innerText = "System reset. Ready.";
+        });
+
+        window.setParams = function(type, val) {
+            if(type === 'g') {
+                state.g = val;
+                ui.gravity.value = val;
+                ui.labels.gravity.innerText = val + " m/s²";
+            }
+        };
+
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            const mx = screenToMetersX(mouseX);
+            const my = screenToMetersY(mouseY);
+
+            const distTarget = Math.sqrt((mx - state.target.x)**2 + (my - state.target.y)**2);
+            if (distTarget < state.target.radius + 2) {
+                state.target.dragging = true;
+                return;
+            }
+
+            state.isAiming = true;
+            updateAim(mx, my);
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            const mx = screenToMetersX(mouseX);
+            const my = screenToMetersY(mouseY);
+
+            if (state.target.dragging) {
+                state.target.x = Math.max(10, mx);
+                state.target.y = Math.max(state.target.radius, my);
+                canvas.style.cursor = 'grabbing';
+            } else if (state.isAiming) {
+                updateAim(mx, my);
+            } else {
+                const distTarget = Math.sqrt((mx - state.target.x)**2 + (my - state.target.y)**2);
+                if(distTarget < state.target.radius + 2) canvas.style.cursor = 'grab';
+                else canvas.style.cursor = 'crosshair';
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            state.target.dragging = false;
+            state.isAiming = false;
+            canvas.style.cursor = 'crosshair';
+        });
+
+        function updateAim(mx, my) {
+            const dx = mx - state.cannon.x;
+            const dy = my - state.cannon.y;
+            if (dx > 0) {
+                let angleDeg = Math.atan2(dy, dx) * 180 / Math.PI;
+                angleDeg = Math.max(0, Math.min(90, angleDeg));
+                state.angle = Math.round(angleDeg);
+                ui.angle.value = state.angle;
+                ui.labels.angle.innerText = state.angle + "°";
+            }
+        }
+
+        animate();
+
+    </script>
+</body>
+</html>
